@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Number Guessing Game</title>
+        <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+        <style>
+            /* Inline fallback for very small styling before external CSS loads */
+            .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+        </style>
+</head>
+<body>
+    <div class="app">
+        <header class="app-header">
+            <h1>🎯 Number Guessing Game</h1>
+            <p class="subtitle">Guess a number between 1 and 100</p>
+            <div class="scoreboard" aria-hidden="false">
+                <span>Best: <strong id="bestAttempts">—</strong></span>
+                <button id="clearBest" class="btn small" type="button">Clear</button>
+            </div>
+        </header>
+
+        <main>
+            <form method="POST" class="guess-form" novalidate>
+                <label for="guess" class="sr-only">Your guess</label>
+                <input id="guess" name="guess" type="number" min="1" max="100" placeholder="Enter a number (1–100)" required>
+                <button type="submit" class="btn primary">Guess</button>
+            </form>
+
+            <section class="feedback">
+                {% if message %}
+                    <p class="message" role="status" aria-live="polite">{{ message }}</p>
+                {% endif %}
+                <p class="attempts">Attempts: <strong>{{ attempts }}</strong></p>
+            </section>
+        </main>
+
+        <footer class="app-footer">
+            <small>Good luck — have fun!</small>
+        </footer>
+    </div>
+    <div id="gameMeta" data-attempts="{{ attempts }}" data-message="{{ message|e }}" style="display:none"></div>
+    <script>
+        (function(){
+            const input = document.getElementById('guess');
+            if(input) input.focus();
+            const form = document.querySelector('.guess-form');
+            if(form){
+                form.addEventListener('submit', () => {
+                    const btn = form.querySelector('button[type="submit"]');
+                    if (btn) { btn.disabled = true; btn.textContent = 'Checking...'; }
+                });
+            }
+
+            // Score persistence (localStorage)
+            const meta = document.getElementById('gameMeta');
+            const bestEl = document.getElementById('bestAttempts');
+            const clearBtn = document.getElementById('clearBest');
+
+            function getBest(){
+                const v = localStorage.getItem('bestAttempts');
+                return v ? parseInt(v,10) : null;
+            }
+
+            function setBest(n){
+                localStorage.setItem('bestAttempts', String(n));
+            }
+
+            function renderBest(){
+                const best = getBest();
+                bestEl.textContent = best === null ? '—' : best;
+            }
+
+            renderBest();
+
+            if(clearBtn){
+                clearBtn.addEventListener('click', () => {
+                    localStorage.removeItem('bestAttempts');
+                    renderBest();
+                });
+            }
+
+            if(meta){
+                const attempts = parseInt(meta.dataset.attempts || '0', 10);
+                const message = (meta.dataset.message || '').toLowerCase();
+                const app = document.querySelector('.app');
+                const form = document.querySelector('.guess-form');
+                const attemptsEl = document.querySelector('.attempts');
+
+                if(message.includes('correct')){
+                    const best = getBest();
+                    if(!best || attempts < best){
+                        setBest(attempts);
+                        renderBest();
+                    }
+
+                    // show celebration
+                    if(app){
+                        app.classList.add('won');
+                        const conf = document.createElement('div');
+                        conf.className = 'confetti';
+                        // create a few confetti pieces
+                        const colors = ['#06b6d4','#10b981','#f97316','#ef4444','#f59e0b','#7c3aed'];
+                        for(let i=0;i<18;i++){
+                            const s = document.createElement('span');
+                            s.style.left = (Math.random()*100|0) + '%';
+                            s.style.top = (Math.random()*10|0) + '%';
+                            s.style.background = colors[Math.random()*colors.length|0];
+                            s.style.transform = 'translateY(-10vh) rotate('+ (Math.random()*360|0) +'deg)';
+                            s.style.animationDelay = (Math.random()*0.35) + 's';
+                            s.style.opacity = 0.95;
+                            conf.appendChild(s);
+                        }
+                        app.appendChild(conf);
+                        setTimeout(()=>{ app.classList.remove('won'); conf.remove(); }, 3200);
+                    }
+                } else if(message.includes('too high') || message.includes('too low')){
+                    // small shake to indicate wrong guess
+                    if(form){
+                        form.classList.remove('shake');
+                        void form.offsetWidth; // reflow to restart animation
+                        form.classList.add('shake');
+                    }
+                }
+
+                // highlight attempts briefly when present
+                if(attemptsEl){
+                    attemptsEl.classList.remove('attempts-highlight');
+                    void attemptsEl.offsetWidth;
+                    attemptsEl.classList.add('attempts-highlight');
+                }
+            }
+        })();
+    </script>
+</body>
+</html>
